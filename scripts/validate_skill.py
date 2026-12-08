@@ -32,14 +32,22 @@ def _parse_frontmatter(text: str) -> dict[str, str]:
         raise ValueError("skill.md must start with a '---' frontmatter delimiter")
 
     fields: dict[str, str] = {}
+    block_key = None  # key whose value is a YAML block scalar (| or >)
     closed = False
     for line in lines[1:]:
         if line.strip() == "---":
             closed = True
             break
+        if block_key and (line[:1] in (" ", "\t") or not line.strip()):
+            fields[block_key] = f"{fields[block_key]} {line.strip()}".strip()
+            continue
+        block_key = None
         if ":" in line:
             key, _, value = line.partition(":")
-            fields[key.strip()] = value.strip()
+            key, value = key.strip(), value.strip()
+            if value[:1] in ("|", ">"):
+                block_key, value = key, ""
+            fields[key] = value
 
     if not closed:
         raise ValueError("frontmatter block is not closed with a second '---'")
